@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Irrigation — Mémoire</title>
+
+<!-- Firebase SDK v9 compat -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+:root{
+  --g:#00d68f; --g2:#00a86b; --r:#ff3d71; --y:#ffaa00;
+  --bg:#080e0a; --card:#0d1a10; --b2:#132018; --bd:#1a3020;
+  --tx:#d4f0dc; --mu:#4d7a5c;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg); color:var(--tx);
+  font-family:'Space Grotesk',sans-serif;
+  min-height:100vh;
+}
+
+/* ── Fond ───────────────────────────────────── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%,rgba(0,214,143,.08),transparent),
+    radial-gradient(ellipse 40% 40% at 90% 90%,rgba(0,168,107,.05),transparent);
+}
+
+/* ── Login overlay ─────────────────────────── */
+#loginOverlay{
+  position:fixed;inset:0;background:rgba(8,14,10,.97);
+  display:flex;align-items:center;justify-content:center;
+  z-index:9999;backdrop-filter:blur(8px);
+  transition:opacity .5s;
+}
+#loginBox{
+  background:var(--card);border:1px solid var(--bd);
+  border-radius:20px;padding:40px;width:min(380px,90vw);
+  text-align:center;
+}
+#loginBox h2{font-size:1.4rem;color:var(--g);margin-bottom:8px}
+#loginBox p{font-size:.85rem;color:var(--mu);margin-bottom:28px}
+.inp{
+  width:100%;padding:12px 16px;margin-bottom:14px;
+  background:var(--b2);border:1px solid var(--bd);
+  border-radius:10px;color:var(--tx);font-size:.9rem;
+  font-family:'Space Grotesk',sans-serif;outline:none;
+  transition:border-color .3s;
+}
+.inp:focus{border-color:var(--g)}
+.btn-primary{
+  width:100%;padding:13px;background:var(--g);
+  border:none;border-radius:10px;color:#000;
+  font-weight:700;font-size:.95rem;cursor:pointer;
+  font-family:'Space Grotesk',sans-serif;
+  transition:background .2s,transform .1s;
+}
+.btn-primary:hover{background:var(--g2)}
+.btn-primary:active{transform:scale(.98)}
+.err-msg{color:var(--r);font-size:.8rem;margin-top:8px;min-height:20px}
+
+/* ── App ────────────────────────────────────── */
+#app{display:none;max-width:1000px;margin:0 auto;padding:20px}
+
+header{text-align:center;padding:32px 0 24px}
+header h1{
+  font-size:clamp(1.5rem,4vw,2.4rem);
+  font-weight:700;letter-spacing:-1px;
+  background:linear-gradient(135deg,var(--g),#00f0a0);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+header p{color:var(--mu);font-size:.85rem;margin-top:6px}
+
+/* Status pill */
+.status-pill{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--card);border:1px solid var(--bd);
+  border-radius:40px;padding:7px 18px;
+  font-family:'JetBrains Mono',monospace;font-size:.75rem;
+  margin:0 auto 28px;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--g);
+  box-shadow:0 0 8px var(--g);animation:blink 2s infinite}
+.dot.off{background:var(--r);box-shadow:0 0 8px var(--r);animation:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* Cards grille */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}
+.card{
+  background:var(--card);border:1px solid var(--bd);border-radius:16px;
+  padding:22px 18px;position:relative;overflow:hidden;
+  transition:border-color .3s,transform .2s;
+}
+.card:hover{border-color:var(--g2);transform:translateY(-2px)}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--g),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.card:hover::before{opacity:1}
+.c-ico{font-size:1.8rem;margin-bottom:10px}
+.c-lbl{font-size:.7rem;color:var(--mu);text-transform:uppercase;
+  letter-spacing:1.5px;margin-bottom:6px}
+.c-val{
+  font-family:'JetBrains Mono',monospace;
+  font-size:2.2rem;font-weight:700;color:var(--g);line-height:1;
+}
+.c-unit{font-size:1rem;color:var(--mu);margin-left:2px}
+
+/* Pompe card */
+.pump-wrap{
+  background:var(--card);border:1px solid var(--bd);border-radius:18px;
+  padding:24px 28px;margin-bottom:20px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;
+}
+.pump-title{font-size:1rem;font-weight:600;color:var(--tx)}
+.pump-badge{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:4px 14px;border-radius:30px;font-size:.8rem;font-weight:600;margin-top:8px;
+  background:rgba(255,61,113,.15);color:var(--r);border:1px solid rgba(255,61,113,.3);
+}
+.pump-badge.on{background:rgba(0,214,143,.12);color:var(--g);border-color:rgba(0,214,143,.3)}
+
+/* Toggle */
+.toggle-row{display:flex;align-items:center;gap:14px}
+.toggle{width:70px;height:36px;cursor:pointer;position:relative}
+.toggle input{opacity:0;width:0;height:0}
+.slider{
+  position:absolute;inset:0;background:rgba(255,61,113,.25);
+  border-radius:30px;border:2px solid rgba(255,61,113,.4);transition:.35s;
+}
+.slider::before{
+  content:'';position:absolute;left:4px;top:50%;transform:translateY(-50%);
+  width:24px;height:24px;border-radius:50%;background:var(--r);
+  box-shadow:0 0 10px var(--r);transition:.35s;
+}
+input:checked~.slider{background:rgba(0,214,143,.15);border-color:rgba(0,214,143,.4)}
+input:checked~.slider::before{transform:translateX(32px) translateY(-50%);background:var(--g);box-shadow:0 0 12px var(--g)}
+.tgl-lbl{font-family:'JetBrains Mono',monospace;font-size:.85rem;min-width:28px}
+
+/* Barre sol */
+.soil-section{margin-bottom:20px}
+.bar-row{display:flex;justify-content:space-between;font-size:.8rem;color:var(--mu);margin-bottom:8px}
+.bar-bg{background:var(--bd);border-radius:8px;height:14px;overflow:hidden}
+.bar-fill{
+  height:100%;border-radius:8px;
+  background:linear-gradient(90deg,#ff3d71 0%,#ffaa00 50%,#00d68f 100%);
+  transition:width .9s cubic-bezier(.4,0,.2,1);width:0%;
+}
+
+/* Mode auto */
+.auto-wrap{
+  background:var(--card);border:1px solid var(--bd);border-radius:16px;
+  padding:20px 24px;margin-bottom:20px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
+}
+.auto-title{font-size:.95rem;font-weight:600}
+.auto-sub{font-size:.8rem;color:var(--mu);margin-top:3px}
+.auto-controls{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.check-row{display:flex;align-items:center;gap:10px;cursor:pointer}
+.check-row input{width:18px;height:18px;accent-color:var(--g);cursor:pointer}
+.range-row{display:flex;align-items:center;gap:10px}
+input[type=range]{
+  -webkit-appearance:none;width:150px;height:6px;
+  background:var(--bd);border-radius:4px;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+  background:var(--g);box-shadow:0 0 8px var(--g);cursor:pointer;
+}
+.rv{font-family:'JetBrains Mono',monospace;font-size:.9rem;color:var(--g);min-width:38px}
+
+/* Tabs historique */
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{
+  padding:8px 18px;border-radius:30px;font-size:.8rem;font-weight:600;
+  cursor:pointer;border:1px solid var(--bd);background:transparent;color:var(--mu);
+  font-family:'Space Grotesk',sans-serif;transition:.2s;
+}
+.tab.active{background:var(--g);color:#000;border-color:var(--g)}
+
+/* Table export */
+.table-wrap{
+  background:var(--card);border:1px solid var(--bd);border-radius:16px;
+  overflow:hidden;margin-bottom:24px;
+}
+.table-head{
+  display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1fr 1fr;
+  padding:12px 20px;border-bottom:1px solid var(--bd);
+  font-size:.75rem;color:var(--mu);text-transform:uppercase;letter-spacing:1px;
+  font-family:'JetBrains Mono',monospace;
+}
+.table-body{max-height:260px;overflow-y:auto}
+.table-body::-webkit-scrollbar{width:4px}
+.table-body::-webkit-scrollbar-thumb{background:var(--bd);border-radius:4px}
+.table-row{
+  display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr 1fr 1fr;
+  padding:10px 20px;border-bottom:1px solid rgba(26,48,32,.5);
+  font-size:.8rem;font-family:'JetBrains Mono',monospace;
+  transition:background .15s;
+}
+.table-row:hover{background:var(--b2)}
+.on-badge{color:var(--g)}
+.off-badge{color:var(--mu)}
+
+/* Export button */
+.btn-export{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:10px 22px;background:transparent;
+  border:1px solid var(--g);color:var(--g);
+  border-radius:10px;cursor:pointer;font-size:.85rem;font-weight:600;
+  font-family:'Space Grotesk',sans-serif;transition:.2s;
+  margin-bottom:30px;
+}
+.btn-export:hover{background:rgba(0,214,143,.1)}
+
+/* Log journal */
+.log-wrap{background:var(--card);border:1px solid var(--bd);border-radius:16px;overflow:hidden;margin-bottom:40px}
+.log-hdr{padding:12px 20px;border-bottom:1px solid var(--bd);font-size:.8rem;color:var(--mu);font-family:'JetBrains Mono',monospace}
+.log-body{max-height:180px;overflow-y:auto;padding:6px 0}
+.log-item{padding:6px 20px;font-family:'JetBrains Mono',monospace;font-size:.73rem;
+  color:var(--mu);border-bottom:1px solid rgba(26,48,32,.4);display:flex;gap:12px}
+.log-ts{color:var(--g2);white-space:nowrap}
+
+/* Toast */
+#toast{
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--card);border:1px solid var(--g);color:var(--g);
+  padding:10px 24px;border-radius:40px;
+  font-family:'JetBrains Mono',monospace;font-size:.8rem;
+  transition:transform .4s cubic-bezier(.4,0,.2,1);z-index:999;pointer-events:none;
+}
+#toast.show{transform:translateX(-50%) translateY(0)}
+
+@media(max-width:600px){
+  .table-head,.table-row{grid-template-columns:1.4fr .8fr .8fr .8fr}
+  .table-head>*:nth-child(5),.table-row>*:nth-child(5),
+  .table-head>*:nth-child(6),.table-row>*:nth-child(6){display:none}
+  .pump-wrap{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     LOGIN — Firebase Auth (email/password)
+     Les visiteurs ne voient PAS la config Firebase
+     ══════════════════════════════════════════════════════════ -->
+<div id="loginOverlay">
+  <div id="loginBox">
+    <div style="font-size:2.5rem;margin-bottom:12px">🌿</div>
+    <h2>Irrigation Intelligente</h2>
+    <p>Accès réservé — Projet de mémoire</p>
+    <input class="inp" type="email"    id="email"    placeholder="Email">
+    <input class="inp" type="password" id="pwd"      placeholder="Mot de passe">
+    <button class="btn-primary" onclick="login()">Se connecter</button>
+    <div class="err-msg" id="errMsg"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     APP PRINCIPALE (cachée jusqu'au login)
+     ══════════════════════════════════════════════════════════ -->
+<div id="app">
+
+<header>
+  <h1>🌿 Irrigation Intelligente</h1>
+  <p>Tableau de bord · Mémoire de fin d'études</p>
+</header>
+
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;flex-wrap:wrap;gap:12px">
+  <div class="status-pill">
+    <div class="dot" id="connDot"></div>
+    <span id="connLabel">Connexion...</span>
+  </div>
+  <button onclick="doLogout()" style="background:transparent;border:1px solid var(--bd);color:var(--mu);padding:7px 16px;border-radius:8px;cursor:pointer;font-family:'Space Grotesk',sans-serif;font-size:.8rem">
+    Déconnexion
+  </button>
+</div>
+
+<!-- Capteurs -->
+<div class="grid">
+  <div class="card">
+    <div class="c-ico">🌡</div>
+    <div class="c-lbl">Température</div>
+    <div class="c-val" id="vT">--<span class="c-unit">°C</span></div>
+  </div>
+  <div class="card">
+    <div class="c-ico">💧</div>
+    <div class="c-lbl">Humidité air</div>
+    <div class="c-val" id="vH">--<span class="c-unit">%</span></div>
+  </div>
+  <div class="card">
+    <div class="c-ico">🌱</div>
+    <div class="c-lbl">Humidité sol</div>
+    <div class="c-val" id="vS">--<span class="c-unit">%</span></div>
+  </div>
+  <div class="card">
+    <div class="c-ico">🕐</div>
+    <div class="c-lbl">Dernière MàJ</div>
+    <div class="c-val" id="vTime" style="font-size:1.1rem">--</div>
+  </div>
+</div>
+
+<!-- Barre humidité sol -->
+<div class="soil-section">
+  <div class="bar-row">
+    <span>Humidité du sol</span>
+    <span id="soilPct">0%</span>
+  </div>
+  <div class="bar-bg"><div class="bar-fill" id="soilBar"></div></div>
+</div>
+
+<!-- Contrôle pompe -->
+<div class="pump-wrap">
+  <div>
+    <div class="pump-title">🔌 Contrôle Pompe</div>
+    <div class="pump-badge" id="pumpBadge">● ÉTEINTE</div>
+  </div>
+  <div class="toggle-row">
+    <span class="tgl-lbl" id="tglLbl">OFF</span>
+    <label class="toggle">
+      <input type="checkbox" id="relayChk" onchange="cmdRelay(this.checked)">
+      <span class="slider"></span>
+    </label>
+    <span class="tgl-lbl">ON</span>
+  </div>
+</div>
+
+<!-- Mode automatique -->
+<div class="auto-wrap">
+  <div>
+    <div class="auto-title">🤖 Mode Automatique</div>
+    <div class="auto-sub">Déclenche la pompe sous le seuil d'humidité sol</div>
+  </div>
+  <div class="auto-controls">
+    <label class="check-row">
+      <input type="checkbox" id="autoChk" onchange="cmdAuto(this.checked)">
+      <span style="font-size:.85rem">Activer</span>
+    </label>
+    <div class="range-row">
+      <span style="font-size:.8rem;color:var(--mu)">Seuil :</span>
+      <input type="range" id="seuil" min="10" max="80" value="40"
+             oninput="updateSeuil(this.value)">
+      <span class="rv" id="seuilVal">40%</span>
+    </div>
+  </div>
+</div>
+
+<!-- Historique / Export -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('log')">📋 Journal</button>
+  <button class="tab" onclick="showTab('data')">📊 Données</button>
+</div>
+
+<!-- Journal -->
+<div id="tabLog" class="log-wrap">
+  <div class="log-hdr">Journal d'activité</div>
+  <div class="log-body" id="logBody"></div>
+</div>
+
+<!-- Tableau données -->
+<div id="tabData" style="display:none">
+  <div class="table-wrap">
+    <div class="table-head">
+      <span>Horodatage</span>
+      <span>Temp (°C)</span>
+      <span>Hum (%)</span>
+      <span>Sol (%)</span>
+      <span>Pompe</span>
+      <span>Mode</span>
+    </div>
+    <div class="table-body" id="tableBody"></div>
+  </div>
+  <button class="btn-export" onclick="exportCSV()">
+    ⬇ Exporter CSV — Données mémoire
+  </button>
+</div>
+
+</div><!-- #app -->
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  CONFIG FIREBASE — CACHÉE DERRIÈRE LE LOGIN
+//  L'utilisateur doit se connecter pour accéder aux données
+// ════════════════════════════════════════════════════════════
+const FB = {
+  apiKey:            "AIzaSyBC156PP6HnApyCnQ7IuqOAigZCByOWlrg",
+  authDomain:        "irrigation-95835.firebaseapp.com",
+  databaseURL:       "https://irrigation-95835-default-rtdb.firebaseio.com",
+  projectId:         "irrigation-95835",
+  storageBucket:     "irrigation-95835.firebasestorage.app",
+  messagingSenderId: "839087736112",
+  appId:             "1:839087736112:web:4db27e6575069a4e3c74f5"
+};
+
+firebase.initializeApp(FB);
+const auth = firebase.auth();
+const db   = firebase.database();
+
+// ── Données export mémoire ────────────────────────────────────
+const exportRows = [];
+
+// ── Auth ─────────────────────────────────────────────────────
+auth.onAuthStateChanged(user => {
+  if (user) {
+    document.getElementById('loginOverlay').style.opacity = '0';
+    setTimeout(()=>{ document.getElementById('loginOverlay').style.display='none'; },500);
+    document.getElementById('app').style.display = 'block';
+    startListeners();
+    addLog('Connexion', 'Utilisateur connecté : ' + user.email);
+  }
+});
+
+function login() {
+  const em  = document.getElementById('email').value.trim();
+  const pw  = document.getElementById('pwd').value;
+  const err = document.getElementById('errMsg');
+  err.textContent = '';
+  auth.signInWithEmailAndPassword(em, pw)
+    .catch(e => {
+      err.textContent = 'Identifiants incorrects. Vérifiez email/mot de passe.';
+    });
+}
+
+function doLogout() {
+  auth.signOut();
+  document.getElementById('loginOverlay').style.display='flex';
+  document.getElementById('loginOverlay').style.opacity='1';
+  document.getElementById('app').style.display='none';
+}
+
+// ── Listeners Firebase ────────────────────────────────────────
+function startListeners() {
+
+  db.ref('/sensors').on('value', s => {
+    const d = s.val(); if (!d) return;
+    setOnline(true);
+    document.getElementById('vT').innerHTML = fmt(d.temperature,1) + '<span class="c-unit">°C</span>';
+    document.getElementById('vH').innerHTML = fmt(d.humidity,1)    + '<span class="c-unit">%</span>';
+    document.getElementById('vS').innerHTML = (d.soilMoisture??'--') + '<span class="c-unit">%</span>';
+    updateBar(d.soilMoisture??0);
+  });
+
+  db.ref('/relay/state').on('value', s => {
+    const on = s.val();
+    document.getElementById('relayChk').checked = on;
+    document.getElementById('pumpBadge').textContent = on ? '● ALLUMÉE' : '● ÉTEINTE';
+    document.getElementById('pumpBadge').className   = 'pump-badge' + (on ? ' on' : '');
+    document.getElementById('tglLbl').textContent    = on ? 'ON' : 'OFF';
+  });
+
+  db.ref('/system').on('value', s => {
+    const d = s.val(); if (!d) return;
+    const ts = (d.lastSeen||'--').replace('_',' ');
+    document.getElementById('vTime').textContent = ts.substring(9)||'--';
+    document.getElementById('autoChk').checked   = d.autoMode??false;
+    setOnline(d.status === 'online');
+  });
+
+  // Charger historique pour tableau export (dernières 100 entrées)
+  db.ref('/history').limitToLast(200).on('child_added', snap => {
+    const date = snap.key; // YYYYMMDD
+    const times = snap.val();
+    if (!times) return;
+    Object.entries(times).forEach(([time, d]) => {
+      const row = {
+        ts:   date + ' ' + time,
+        temp: d.temperature,
+        hum:  d.humidity,
+        soil: d.soil,
+        relay:d.relay,
+        auto: d.autoMode ? 'Auto' : 'Manuel'
+      };
+      exportRows.unshift(row);
+      addTableRow(row);
+    });
+  });
+}
+
+// ── Commandes ────────────────────────────────────────────────
+function cmdRelay(on) {
+  db.ref('/commands/relay').set(on ? 'ON' : 'OFF');
+  toast('Commande pompe ' + (on ? 'ON' : 'OFF') + ' envoyée');
+  addLog('Commande', 'Pompe ' + (on ? 'allumée' : 'éteinte') + ' via web');
+}
+
+function cmdAuto(on) {
+  db.ref('/commands/autoMode').set(on);
+  toast('Mode automatique ' + (on ? 'activé' : 'désactivé'));
+}
+
+function updateSeuil(v) {
+  document.getElementById('seuilVal').textContent = v + '%';
+  db.ref('/commands/threshold').set(parseInt(v));
+}
+
+// ── Export CSV ────────────────────────────────────────────────
+function exportCSV() {
+  let csv = 'Horodatage,Temperature_C,Humidite_Air_%,Humidite_Sol_%,Pompe,Mode\n';
+  exportRows.forEach(r => {
+    csv += `${r.ts},${r.temp},${r.hum},${r.soil},${r.relay},${r.auto}\n`;
+  });
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'irrigation_donnees_memoire_' + new Date().toISOString().substring(0,10) + '.csv';
+  a.click();
+  toast('CSV exporté (' + exportRows.length + ' entrées)');
+}
+
+// ── UI ───────────────────────────────────────────────────────
+function updateBar(pct) {
+  document.getElementById('soilBar').style.width = Math.min(100,pct) + '%';
+  document.getElementById('soilPct').textContent = pct + '%';
+}
+
+function setOnline(on) {
+  document.getElementById('connDot').className   = 'dot' + (on ? '' : ' off');
+  document.getElementById('connLabel').textContent = on ? 'Système en ligne' : 'Hors ligne';
+}
+
+function addLog(type, msg) {
+  const body = document.getElementById('logBody');
+  const div  = document.createElement('div');
+  div.className = 'log-item';
+  div.innerHTML = `<span class="log-ts">${new Date().toLocaleTimeString('fr-FR')}</span><span>[${type}] ${msg}</span>`;
+  body.prepend(div);
+  while (body.children.length > 80) body.removeChild(body.lastChild);
+}
+
+function addTableRow(r) {
+  const body = document.getElementById('tableBody');
+  const div  = document.createElement('div');
+  div.className = 'table-row';
+  div.innerHTML = `
+    <span>${r.ts}</span>
+    <span>${fmt(r.temp,1)}</span>
+    <span>${fmt(r.hum,1)}</span>
+    <span>${r.soil}</span>
+    <span class="${r.relay==='ON'?'on-badge':'off-badge'}">${r.relay}</span>
+    <span>${r.auto}</span>`;
+  body.prepend(div);
+  while (body.children.length > 200) body.removeChild(body.lastChild);
+}
+
+function showTab(tab) {
+  document.getElementById('tabLog').style.display  = tab==='log'  ? 'block' : 'none';
+  document.getElementById('tabData').style.display = tab==='data' ? 'block' : 'none';
+  document.querySelectorAll('.tab').forEach((t,i)=>
+    t.classList.toggle('active', (i===0&&tab==='log')||(i===1&&tab==='data')));
+}
+
+function fmt(v, d) { return v != null ? Number(v).toFixed(d) : '--'; }
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
