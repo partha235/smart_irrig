@@ -3,12 +3,6 @@
 #include <ArduinoJson.h>
 #include <time.h>
 
-#define WIFI_SSID     "Airbox-Orange2386"
-#define WIFI_PASSWORD "5AG26255BU"
-#define FB_HOST       "irrigation-95835-default-rtdb.firebaseio.com"
-#define FB_AUTH       "REMPLACER_PAR_DATABASE_SECRET"
-#define TG_TOKEN      "8671525495:AAHxC5zYs1cGQlX5XlPvmXRwvAH2rp8Rz28"
-#define TG_CHATID     "5497648465"
 
 float g_temp  = 0, g_hum = 0;
 int   g_soil  = 0;
